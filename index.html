@@ -272,34 +272,60 @@
     .back-btn:active { background: var(--sand); }
     .deep-title { font-size: 18px; font-weight: 700; color: var(--text-primary); flex: 1; }
 
-    .tts-bar {
-      display: flex; gap: 10px; align-items: center;
-      padding: 0.75rem 1rem;
-      background: white;
+    /* Action bar — row of icon buttons below the deep content */
+    .action-bar {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    .action-btn {
+      flex: 1;
+      padding: 11px 8px;
       border-radius: var(--radius);
       border: 0.5px solid var(--border);
+      background: white;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.15s, border-color 0.15s;
+      line-height: 1.2;
     }
-    .tts-icon-wrap { font-size: 18px; color: var(--text-muted); }
-    .tts-label { font-size: 13px; color: var(--text-secondary); flex: 1; }
-    .tts-btn {
-      background: var(--green-pale); border: none; cursor: pointer;
-      color: var(--green-dark); padding: 8px 14px;
-      border-radius: 8px; font-size: 14px; font-weight: 600;
-      font-family: inherit; display: flex; align-items: center; gap: 6px;
+    .action-btn:active { background: var(--sand); border-color: var(--border-strong); }
+    .action-btn.confirm { color: var(--green-mid); border-color: var(--green-light); background: var(--green-pale); }
+    .action-btn .ab-icon { font-size: 20px; line-height: 1; }
+    .action-btn .ab-label { font-size: 11px; font-weight: 500; }
+
+    /* Content card with copy icon in corner */
+    .deep-content-wrap { position: relative; width: 100%; }
+    .copy-corner {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: none; border: none; cursor: pointer;
+      font-size: 16px; color: var(--text-muted);
+      padding: 4px; border-radius: 6px;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
     }
-    .tts-btn:active { background: var(--green-pale); opacity: 0.7; }
+    .copy-corner:active { background: var(--sand); color: var(--text-primary); }
 
     .deep-content {
       background: white;
       border: 0.5px solid var(--border);
       border-radius: var(--radius);
       padding: 1.25rem;
+      padding-right: 2.5rem; /* room for copy icon */
       font-size: 16px;
       line-height: 1.8;
       color: var(--text-primary);
       font-family: Georgia, serif;
       white-space: pre-wrap;
       min-height: 120px;
+      width: 100%;
     }
 
     .error-box {
@@ -388,14 +414,27 @@
       <button class="back-btn" onclick="goBack()" aria-label="Back">←</button>
       <span class="deep-title" id="deep-title"></span>
     </div>
-    <div class="tts-bar">
-      <span class="tts-icon-wrap">🔊</span>
-      <span class="tts-label" id="tts-label">Tap to hear this read aloud</span>
-      <button class="tts-btn" id="tts-btn" onclick="toggleTTS()">
-        <span id="tts-icon">▶</span> <span id="tts-text">Play</span>
+
+    <div class="deep-content-wrap">
+      <div class="deep-content" id="deep-content"></div>
+      <button class="copy-corner" onclick="copyText()" id="copy-corner-btn" title="Copy text">⧉</button>
+    </div>
+
+    <div class="action-bar">
+      <button class="action-btn" onclick="copyText()" id="copy-btn">
+        <span class="ab-icon">⧉</span>
+        <span class="ab-label" id="copy-label">Copy</span>
+      </button>
+      <button class="action-btn" onclick="shareText()" id="share-btn">
+        <span class="ab-icon">⬆</span>
+        <span class="ab-label">Share</span>
+      </button>
+      <button class="action-btn" onclick="openInClaude()" id="claude-btn">
+        <span class="ab-icon">💬</span>
+        <span class="ab-label">Ask Claude</span>
       </button>
     </div>
-    <div class="deep-content" id="deep-content"></div>
+
     <button class="btn-ghost" onclick="resetApp()">📷 Take another photo</button>
   </div>
 
@@ -405,8 +444,6 @@
   let imageBase64 = null;
   let imageType = 'image/jpeg';
   let scanData = null;
-  let speaking = false;
-  let utterance = null;
   let apiKey = localStorage.getItem('wonder_api_key') || '';
 
   // On load — if key exists, skip to capture
@@ -629,44 +666,71 @@ Do not start with "I" or any filler preamble. Open with the most captivating thi
           } catch {}
         }
       }
-      document.getElementById('tts-label').textContent = 'Tap to hear this read aloud';
     } catch(err) {
       document.getElementById('deep-content').textContent = 'Something went wrong: ' + err.message;
     }
   }
 
-  function toggleTTS() {
-    if (speaking) { stopTTS(); return; }
-    const text = document.getElementById('deep-content').textContent;
-    if (!text || text.startsWith('Something went wrong') || text.length < 20) return;
-    utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = 0.9;
-    utterance.pitch = 1.0;
-    utterance.onend = () => {
-      speaking = false;
-      document.getElementById('tts-icon').textContent = '▶';
-      document.getElementById('tts-text').textContent = 'Play';
-      document.getElementById('tts-label').textContent = 'Tap to hear this read aloud';
-    };
-    speechSynthesis.speak(utterance);
-    speaking = true;
-    document.getElementById('tts-icon').textContent = '⏸';
-    document.getElementById('tts-text').textContent = 'Pause';
-    document.getElementById('tts-label').textContent = 'Reading aloud…';
+  function getDeepText() {
+    return document.getElementById('deep-content').textContent.trim();
   }
 
-  function stopTTS() {
-    if (speechSynthesis.speaking) speechSynthesis.cancel();
-    speaking = false;
-    document.getElementById('tts-icon').textContent = '▶';
-    document.getElementById('tts-text').textContent = 'Play';
-    document.getElementById('tts-label').textContent = 'Tap to hear this read aloud';
+  function copyText() {
+    const text = getDeepText();
+    if (!text || text.length < 10) return;
+    navigator.clipboard.writeText(text).then(() => {
+      // Flash confirm state on both copy buttons
+      const btn = document.getElementById('copy-btn');
+      const label = btn.querySelector('.ab-label');
+      const corner = document.getElementById('copy-corner-btn');
+      btn.classList.add('confirm');
+      label.textContent = 'Copied!';
+      corner.textContent = '✓';
+      setTimeout(() => {
+        btn.classList.remove('confirm');
+        label.textContent = 'Copy';
+        corner.textContent = '⧉';
+      }, 2000);
+    }).catch(() => {
+      // Fallback for older iOS
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus(); ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    });
   }
 
-  function goBack() { stopTTS(); showScreen('scan-screen'); }
+  function shareText() {
+    const text = getDeepText();
+    const title = document.getElementById('deep-title').textContent;
+    if (!text || text.length < 10) return;
+    if (navigator.share) {
+      navigator.share({ title: 'Wonder — ' + title, text: text })
+        .catch(() => {}); // user cancelled — no-op
+    } else {
+      // Fallback: copy and tell them
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Share sheet not available in this browser. Text copied to clipboard instead — paste it into Speechify!');
+      });
+    }
+  }
+
+  function openInClaude() {
+    const text = getDeepText();
+    const title = document.getElementById('deep-title').textContent;
+    if (!text || text.length < 10) return;
+    const prompt = `I'm using a nature app called Wonder and just learned about "${title}". Here's what it told me:\n\n${text}\n\nI'd love to keep exploring — what's something even more surprising or unexpected about this?`;
+    const encoded = encodeURIComponent(prompt);
+    // Opens Claude.ai with the text pre-filled as a new chat
+    window.open(`https://claude.ai/new?q=${encoded}`, '_blank');
+  }
+
+  function goBack() { showScreen('scan-screen'); }
 
   function resetApp() {
-    stopTTS();
     imageBase64 = null;
     scanData = null;
     const img = document.getElementById('preview-img');
