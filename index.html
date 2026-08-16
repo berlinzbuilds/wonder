@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Wonder" />
+  <title>Wonder</title>
+  <style>
+    :root {
+      --green-dark: #1a3a2a;
+      --green-mid: #2d5a3d;
+      --green-light: #4a8c5c;
+      --green-pale: #e8f2eb;
+      --cream: #faf8f4;
+      --sand: #f2ede4;
+      --text-primary: #1a1a18;
+      --text-secondary: #5a5a54;
+      --text-muted: #9a9a90;
+      --border: rgba(0,0,0,0.10);
+      --border-strong: rgba(0,0,0,0.18);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--cream);
+      color: var(--text-primary);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: env(safe-area-inset-top, 1.5rem) 1.25rem env(safe-area-inset-bottom, 1.5rem);
+      padding-top: max(env(safe-area-inset-top), 1.5rem);
+      padding-bottom: max(env(safe-area-inset-bottom), 1.5rem);
+    }
+
+    /* API key gate */
+    #key-screen {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1.5rem;
+      padding-top: 3rem;
+    }
+
+    .wordmark {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 28px;
+      font-weight: 400;
+      color: var(--green-dark);
+      letter-spacing: 0.06em;
+      text-align: center;
+      margin-bottom: 0.25rem;
+    }
+    .tagline {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      font-style: italic;
+      margin-bottom: 1rem;
+    }
+
+    .key-card {
+      width: 100%;
+      background: white;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border);
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+    .key-card h2 {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .key-card p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+    }
+    .key-card a { color: var(--green-mid); }
+    .key-input {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 0.5px solid var(--border-strong);
+      font-size: 14px;
+      font-family: monospace;
+      background: var(--sand);
+      color: var(--text-primary);
+      outline: none;
+    }
+    .key-input:focus { border-color: var(--green-light); }
+
+    /* Capture screen */
+    #capture-screen { width: 100%; display: none; flex-direction: column; align-items: center; gap: 1.25rem; }
+
+    #preview-zone {
+      width: 100%;
+      aspect-ratio: 4/3;
+      border-radius: 18px;
+      border: 1.5px dashed var(--border-strong);
+      background: var(--sand);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      overflow: hidden;
+      position: relative;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    #preview-zone:active { background: var(--green-pale); border-color: var(--green-light); }
+    .zone-icon { font-size: 40px; line-height: 1; }
+    .zone-hint { font-size: 15px; color: var(--text-secondary); font-weight: 500; }
+    .zone-sub { font-size: 12px; color: var(--text-muted); }
+    #preview-img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; display: none; border-radius: 18px;
+    }
+
+    #file-input { display: none; }
+
+    .btn-row { display: flex; gap: 10px; width: 100%; }
+
+    .btn-lib {
+      flex: 1;
+      padding: 14px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border-strong);
+      background: white;
+      color: var(--text-primary);
+      font-size: 15px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: background 0.15s;
+    }
+    .btn-lib:active { background: var(--sand); }
+
+    .btn-wonder {
+      flex: 2;
+      padding: 14px;
+      border-radius: var(--radius);
+      border: none;
+      background: var(--green-mid);
+      color: white;
+      font-size: 15px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity 0.15s, background 0.15s;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    .btn-wonder.ready { opacity: 1; pointer-events: all; }
+    .btn-wonder:active { background: var(--green-dark); }
+
+    /* Loading screen */
+    #loading-screen { display: none; width: 100%; flex-direction: column; align-items: center; gap: 1.5rem; }
+    .loader-img { width: 100%; aspect-ratio: 4/3; border-radius: 18px; object-fit: cover; border: 0.5px solid var(--border); }
+    .pulse-row { display: flex; gap: 10px; align-items: center; margin-top: 0.5rem; }
+    .pulse-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--green-light);
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .pulse-dot:nth-child(2) { animation-delay: 0.2s; }
+    .pulse-dot:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse {
+      0%,100% { opacity: 0.25; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+    .loading-label { font-size: 14px; color: var(--text-secondary); font-style: italic; }
+
+    /* Scan screen */
+    #scan-screen { display: none; width: 100%; flex-direction: column; gap: 1rem; }
+    .scan-img { width: 100%; aspect-ratio: 4/3; border-radius: 18px; object-fit: cover; border: 0.5px solid var(--border); }
+
+    .naturalist-bubble {
+      background: var(--green-pale);
+      border: 0.5px solid rgba(42, 90, 61, 0.2);
+      border-radius: var(--radius);
+      padding: 1rem 1.25rem;
+      font-size: 15px;
+      line-height: 1.65;
+      color: var(--green-dark);
+      font-family: Georgia, serif;
+      font-style: italic;
+    }
+
+    .subjects-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 600;
+      padding-left: 2px;
+    }
+
+    #subjects-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .subject-btn {
+      width: 100%;
+      padding: 13px 1rem;
+      background: white;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      text-align: left;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      transition: border-color 0.15s, background 0.15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .subject-btn:active { background: var(--green-pale); border-color: var(--green-light); }
+    .subject-left { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+    .subject-name { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+    .subject-meta { display: flex; align-items: center; gap: 6px; }
+    .subject-tease { font-size: 12px; color: var(--text-secondary); }
+    .subject-topic {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--green-mid);
+      background: var(--green-pale);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .chevron { font-size: 18px; color: var(--text-muted); flex-shrink: 0; }
+
+    .btn-ghost {
+      width: 100%;
+      padding: 11px;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn-ghost:active { background: var(--sand); }
+
+    /* Deep screen */
+    #deep-screen { display: none; width: 100%; flex-direction: column; gap: 1rem; }
+    .deep-header { display: flex; align-items: center; gap: 10px; }
+    .back-btn {
+      background: none; border: none; cursor: pointer;
+      color: var(--text-secondary); padding: 6px; border-radius: 8px;
+      font-size: 22px; line-height: 1; display: flex; align-items: center;
+    }
+    .back-btn:active { background: var(--sand); }
+    .deep-title { font-size: 18px; font-weight: 700; color: var(--text-primary); flex: 1; }
+
+    .tts-bar {
+      display: flex; gap: 10px; align-items: center;
+      padding: 0.75rem 1rem;
+      background: white;
+      border-radius: var(--radius);
+      border: 0.5px solid var(--border);
+    }
+    .tts-icon-wrap { font-size: 18px; color: var(--text-muted); }
+    .tts-label { font-size: 13px; color: var(--text-secondary); flex: 1; }
+    .tts-btn {
+      background: var(--green-pale); border: none; cursor: pointer;
+      color: var(--green-dark); padding: 8px 14px;
+      border-radius: 8px; font-size: 14px; font-weight: 600;
+      font-family: inherit; display: flex; align-items: center; gap: 6px;
+    }
+    .tts-btn:active { background: var(--green-pale); opacity: 0.7; }
+
+    .deep-content {
+      background: white;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      font-size: 16px;
+      line-height: 1.8;
+      color: var(--text-primary);
+      font-family: Georgia, serif;
+      white-space: pre-wrap;
+      min-height: 120px;
+    }
+
+    .error-box {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius);
+      background: #fef2f2;
+      border: 0.5px solid #fca5a5;
+      color: #b91c1c;
+      font-size: 13px;
+      line-height: 1.5;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- API Key Screen -->
+  <div id="key-screen">
+    <div>
+      <div class="wordmark">Wonder</div>
+      <div class="tagline">point your phone at the world</div>
+    </div>
+    <div class="key-card">
+      <h2>Enter your Anthropic API key</h2>
+      <p>Wonder uses Claude to identify what's in your photos and explain it. Your key is stored only in your browser — never sent anywhere except Anthropic's API.</p>
+      <p>Get a key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> → API Keys.</p>
+      <input type="password" id="api-key-input" class="key-input" placeholder="sk-ant-api03-..." autocomplete="off" />
+      <p id="key-error" style="color:#b91c1c;font-size:13px;display:none;"></p>
+      <button class="btn-wonder ready" onclick="saveKey()" style="flex:unset;width:100%;padding:14px;">
+        Let's go →
+      </button>
+    </div>
+  </div>
+
+  <!-- Capture Screen -->
+  <div id="capture-screen">
+    <div style="width:100%;display:flex;align-items:baseline;justify-content:space-between;margin-bottom:0.25rem;">
+      <div>
+        <div class="wordmark" style="font-size:22px;text-align:left;">Wonder</div>
+        <div class="tagline" style="text-align:left;margin-bottom:0;">point your phone at the world</div>
+      </div>
+      <button onclick="clearKey()" style="background:none;border:none;font-size:12px;color:var(--text-muted);cursor:pointer;padding:4px;">change key</button>
+    </div>
+
+    <div id="preview-zone" onclick="document.getElementById('file-input').click()">
+      <div class="zone-icon">🌿</div>
+      <span class="zone-hint">Take a photo</span>
+      <span class="zone-sub">Tap to open your camera or library</span>
+      <img id="preview-img" alt="Selected photo" />
+    </div>
+    <input type="file" id="file-input" accept="image/*" capture="environment" />
+
+    <div id="error-box" class="error-box"></div>
+
+    <div class="btn-row">
+      <button class="btn-lib" onclick="openLibrary()">🖼 Library</button>
+      <button class="btn-wonder" id="wonder-btn" onclick="startWonder()">✨ Wonder about this</button>
+    </div>
+  </div>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <img class="loader-img" id="loading-img" src="" alt="Your photo" />
+    <div class="pulse-row">
+      <div class="pulse-dot"></div>
+      <div class="pulse-dot"></div>
+      <div class="pulse-dot"></div>
+    </div>
+    <span class="loading-label" id="loading-label">Looking closely…</span>
+  </div>
+
+  <!-- Scan Screen -->
+  <div id="scan-screen">
+    <img class="scan-img" id="scan-img" src="" alt="Your photo" />
+    <div class="naturalist-bubble" id="naturalist-intro"></div>
+    <div class="subjects-label">What interests you?</div>
+    <div id="subjects-list"></div>
+    <button class="btn-ghost" onclick="resetApp()">📷 Take another photo</button>
+  </div>
+
+  <!-- Deep Dive Screen -->
+  <div id="deep-screen">
+    <div class="deep-header">
+      <button class="back-btn" onclick="goBack()" aria-label="Back">←</button>
+      <span class="deep-title" id="deep-title"></span>
+    </div>
+    <div class="tts-bar">
+      <span class="tts-icon-wrap">🔊</span>
+      <span class="tts-label" id="tts-label">Tap to hear this read aloud</span>
+      <button class="tts-btn" id="tts-btn" onclick="toggleTTS()">
+        <span id="tts-icon">▶</span> <span id="tts-text">Play</span>
+      </button>
+    </div>
+    <div class="deep-content" id="deep-content"></div>
+    <button class="btn-ghost" onclick="resetApp()">📷 Take another photo</button>
+  </div>
+
+</div>
+
+<script>
+  let imageBase64 = null;
+  let imageType = 'image/jpeg';
+  let scanData = null;
+  let speaking = false;
+  let utterance = null;
+  let apiKey = localStorage.getItem('wonder_api_key') || '';
+
+  // On load — if key exists, skip to capture
+  if (apiKey) showScreen('capture-screen');
+  else showScreen('key-screen');
+
+  function showScreen(id) {
+    ['key-screen','capture-screen','loading-screen','scan-screen','deep-screen']
+      .forEach(s => document.getElementById(s).style.display = 'none');
+    document.getElementById(id).style.display = 'flex';
+    document.getElementById(id).style.flexDirection = 'column';
+  }
+
+  function saveKey() {
+    const val = document.getElementById('api-key-input').value.trim();
+    const errEl = document.getElementById('key-error');
+    if (!val.startsWith('sk-ant-')) {
+      errEl.textContent = 'That doesn\'t look right — Anthropic keys start with sk-ant-';
+      errEl.style.display = 'block';
+      return;
+    }
+    errEl.style.display = 'none';
+    apiKey = val;
+    localStorage.setItem('wonder_api_key', val);
+    showScreen('capture-screen');
+  }
+
+  function clearKey() {
+    localStorage.removeItem('wonder_api_key');
+    apiKey = '';
+    document.getElementById('api-key-input').value = '';
+    showScreen('key-screen');
+  }
+
+  // Allow tapping the main zone to open camera; library button uses no capture
+  document.getElementById('file-input').addEventListener('change', handleFile);
+
+  function openLibrary() {
+    const input = document.getElementById('file-input');
+    input.removeAttribute('capture');
+    input.click();
+    // restore capture for next time the zone is tapped
+    setTimeout(() => input.setAttribute('capture', 'environment'), 500);
+  }
+
+  function handleFile(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    imageType = file.type || 'image/jpeg';
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+      imageBase64 = ev.target.result.split(',')[1];
+      const img = document.getElementById('preview-img');
+      img.src = ev.target.result;
+      img.style.display = 'block';
+      document.querySelector('.zone-icon').style.display = 'none';
+      document.querySelector('.zone-hint').style.display = 'none';
+      document.querySelector('.zone-sub').style.display = 'none';
+      document.getElementById('wonder-btn').classList.add('ready');
+      showError('');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-box');
+    if (msg) { el.textContent = msg; el.style.display = 'block'; }
+    else { el.style.display = 'none'; }
+  }
+
+  async function startWonder() {
+    if (!imageBase64) return;
+    showError('');
+    const imgSrc = document.getElementById('preview-img').src;
+    document.getElementById('loading-img').src = imgSrc;
+    document.getElementById('scan-img').src = imgSrc;
+    showScreen('loading-screen');
+
+    const prompt = `You are a passionate naturalist leading a wonder-filled nature walk. A photo has been shared with you.
+
+Scan the image and identify 3-4 subjects of genuine scientific or ecological interest — organisms, geological features, physical phenomena, chemical processes, ecological relationships. Pick things that have genuinely surprising or fascinating depth.
+
+Respond ONLY with valid JSON. No markdown fences, no preamble, nothing outside the JSON:
+{
+  "intro": "1-2 sentences in first person, warm and excited, as if you just spotted something. Like: 'Oh, what a scene — there are a few things here worth stopping for...'",
+  "subjects": [
+    {
+      "name": "Short identifying name (e.g. 'Ghost crab', 'Wave refraction', 'Strangler fig')",
+      "tease": "One short phrase of intrigue — a hook, not a definition",
+      "topic": "One word: ecology / biology / physics / chemistry / geology / behavior"
+    }
+  ]
+}`;
+
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: imageType, data: imageBase64 } },
+              { type: 'text', text: prompt }
+            ]
+          }]
+        })
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `API error ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      const raw = (data.content || []).map(b => b.text || '').join('');
+      const clean = raw.replace(/```json|```/g,'').trim();
+      let parsed;
+      try { parsed = JSON.parse(clean); }
+      catch(e) { throw new Error('Unexpected response format. Try again.'); }
+
+      scanData = parsed;
+      document.getElementById('naturalist-intro').textContent = scanData.intro;
+      const list = document.getElementById('subjects-list');
+      list.innerHTML = '';
+      (scanData.subjects || []).forEach(s => {
+        const btn = document.createElement('button');
+        btn.className = 'subject-btn';
+        btn.innerHTML = `
+          <div class="subject-left">
+            <span class="subject-name">${s.name}</span>
+            <div class="subject-meta">
+              <span class="subject-topic">${s.topic}</span>
+              <span class="subject-tease">${s.tease}</span>
+            </div>
+          </div>
+          <span class="chevron">›</span>`;
+        btn.onclick = () => deepDive(s);
+        list.appendChild(btn);
+      });
+      showScreen('scan-screen');
+    } catch(err) {
+      showScreen('capture-screen');
+      showError('Something went wrong: ' + err.message);
+    }
+  }
+
+  async function deepDive(subject) {
+    stopTTS();
+    document.getElementById('deep-title').textContent = subject.name;
+    document.getElementById('deep-content').textContent = '';
+    document.getElementById('tts-label').textContent = 'Wait for it to finish loading…';
+    document.getElementById('tts-icon').textContent = '▶';
+    document.getElementById('tts-text').textContent = 'Play';
+    showScreen('deep-screen');
+
+    const prompt = `You are a brilliant, warm naturalist on a nature walk with a curious person who just asked about: "${subject.name}" — approached through the lens of ${subject.topic}.
+
+Speak directly to them, as if narrating aloud — conversational, enthusiastic, authoritative. 2-3 paragraphs. No headers, no bullet points, no markdown formatting.
+
+Go deep on what's genuinely fascinating: the mechanisms, the surprising behaviors, the hidden physics or chemistry, the ecological web it belongs to. The kind of thing an expert who loves this subject can't help but share with someone who just asked "what's that?"
+
+Do not start with "I" or any filler preamble. Open with the most captivating thing about it.`;
+
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          stream: true,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'image', source: { type: 'base64', media_type: imageType, data: imageBase64 } },
+              { type: 'text', text: prompt }
+            ]
+          }]
+        })
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err?.error?.message || `API error ${resp.status}`);
+      }
+
+      const reader = resp.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const contentEl = document.getElementById('deep-content');
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const raw = line.slice(6).trim();
+          if (raw === '[DONE]') break;
+          try {
+            const obj = JSON.parse(raw);
+            if (obj.type === 'content_block_delta' && obj.delta?.text) {
+              contentEl.textContent += obj.delta.text;
+            }
+          } catch {}
+        }
+      }
+      document.getElementById('tts-label').textContent = 'Tap to hear this read aloud';
+    } catch(err) {
+      document.getElementById('deep-content').textContent = 'Something went wrong: ' + err.message;
+    }
+  }
+
+  function toggleTTS() {
+    if (speaking) { stopTTS(); return; }
+    const text = document.getElementById('deep-content').textContent;
+    if (!text || text.startsWith('Something went wrong') || text.length < 20) return;
+    utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.9;
+    utterance.pitch = 1.0;
+    utterance.onend = () => {
+      speaking = false;
+      document.getElementById('tts-icon').textContent = '▶';
+      document.getElementById('tts-text').textContent = 'Play';
+      document.getElementById('tts-label').textContent = 'Tap to hear this read aloud';
+    };
+    speechSynthesis.speak(utterance);
+    speaking = true;
+    document.getElementById('tts-icon').textContent = '⏸';
+    document.getElementById('tts-text').textContent = 'Pause';
+    document.getElementById('tts-label').textContent = 'Reading aloud…';
+  }
+
+  function stopTTS() {
+    if (speechSynthesis.speaking) speechSynthesis.cancel();
+    speaking = false;
+    document.getElementById('tts-icon').textContent = '▶';
+    document.getElementById('tts-text').textContent = 'Play';
+    document.getElementById('tts-label').textContent = 'Tap to hear this read aloud';
+  }
+
+  function goBack() { stopTTS(); showScreen('scan-screen'); }
+
+  function resetApp() {
+    stopTTS();
+    imageBase64 = null;
+    scanData = null;
+    const img = document.getElementById('preview-img');
+    img.style.display = 'none';
+    img.src = '';
+    document.querySelector('.zone-icon').style.display = '';
+    document.querySelector('.zone-hint').style.display = '';
+    document.querySelector('.zone-sub').style.display = '';
+    document.getElementById('wonder-btn').classList.remove('ready');
+    document.getElementById('file-input').value = '';
+    showError('');
+    showScreen('capture-screen');
+  }
+</script>
+</body>
+</html>
