@@ -420,10 +420,10 @@
       <button class="copy-corner" onclick="copyText()" id="copy-corner-btn" title="Copy text">⧉</button>
     </div>
 
-    <div class="action-bar">
+    <div class="action-bar" id="action-bar">
       <button class="action-btn" onclick="copyText()" id="copy-btn">
         <span class="ab-icon">⧉</span>
-        <span class="ab-label" id="copy-label">Copy</span>
+        <span class="ab-label">Copy</span>
       </button>
       <button class="action-btn" onclick="shareText()" id="share-btn">
         <span class="ab-icon">⬆</span>
@@ -599,12 +599,9 @@ Respond ONLY with valid JSON. No markdown fences, no preamble, nothing outside t
   }
 
   async function deepDive(subject) {
-    stopTTS();
     document.getElementById('deep-title').textContent = subject.name;
-    document.getElementById('deep-content').textContent = '';
-    document.getElementById('tts-label').textContent = 'Wait for it to finish loading…';
-    document.getElementById('tts-icon').textContent = '▶';
-    document.getElementById('tts-text').textContent = 'Play';
+    document.getElementById('deep-content').textContent = 'Loading…';
+    setActionBarVisible(false);
     showScreen('deep-screen');
 
     const prompt = `You are a brilliant, warm naturalist on a nature walk with a curious person who just asked about: "${subject.name}" — approached through the lens of ${subject.topic}.
@@ -646,6 +643,7 @@ Do not start with "I" or any filler preamble. Open with the most captivating thi
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
+      let started = false;
       const contentEl = document.getElementById('deep-content');
 
       while (true) {
@@ -661,25 +659,37 @@ Do not start with "I" or any filler preamble. Open with the most captivating thi
           try {
             const obj = JSON.parse(raw);
             if (obj.type === 'content_block_delta' && obj.delta?.text) {
+              if (!started) { contentEl.textContent = ''; started = true; }
               contentEl.textContent += obj.delta.text;
             }
           } catch {}
         }
       }
+      setActionBarVisible(true);
     } catch(err) {
       document.getElementById('deep-content').textContent = 'Something went wrong: ' + err.message;
+      setActionBarVisible(false);
     }
   }
 
   function getDeepText() {
-    return document.getElementById('deep-content').textContent.trim();
+    const text = document.getElementById('deep-content').textContent.trim();
+    // Don't treat loading placeholder or error strings as content
+    if (!text || text === 'Loading…' || text.startsWith('Something went wrong')) return null;
+    return text;
+  }
+
+  function setActionBarVisible(visible) {
+    document.getElementById('action-bar').style.opacity = visible ? '1' : '0.3';
+    document.getElementById('action-bar').style.pointerEvents = visible ? 'all' : 'none';
+    document.getElementById('copy-corner-btn').style.opacity = visible ? '1' : '0';
+    document.getElementById('copy-corner-btn').style.pointerEvents = visible ? 'all' : 'none';
   }
 
   function copyText() {
     const text = getDeepText();
-    if (!text || text.length < 10) return;
-    navigator.clipboard.writeText(text).then(() => {
-      // Flash confirm state on both copy buttons
+    if (!text) return;
+    const doConfirm = () => {
       const btn = document.getElementById('copy-btn');
       const label = btn.querySelector('.ab-label');
       const corner = document.getElementById('copy-corner-btn');
@@ -691,7 +701,8 @@ Do not start with "I" or any filler preamble. Open with the most captivating thi
         label.textContent = 'Copy';
         corner.textContent = '⧉';
       }, 2000);
-    }).catch(() => {
+    };
+    navigator.clipboard.writeText(text).then(doConfirm).catch(() => {
       // Fallback for older iOS
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -700,20 +711,20 @@ Do not start with "I" or any filler preamble. Open with the most captivating thi
       ta.focus(); ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
+      doConfirm();
     });
   }
 
   function shareText() {
     const text = getDeepText();
     const title = document.getElementById('deep-title').textContent;
-    if (!text || text.length < 10) return;
+    if (!text) return;
     if (navigator.share) {
       navigator.share({ title: 'Wonder — ' + title, text: text })
         .catch(() => {}); // user cancelled — no-op
     } else {
-      // Fallback: copy and tell them
       navigator.clipboard.writeText(text).then(() => {
-        alert('Share sheet not available in this browser. Text copied to clipboard instead — paste it into Speechify!');
+        alert('Share sheet not available in this browser. Text copied to clipboard — paste it into Speechify!');
       });
     }
   }
@@ -721,11 +732,11 @@ Do not start with "I" or any filler preamble. Open with the most captivating thi
   function openInClaude() {
     const text = getDeepText();
     const title = document.getElementById('deep-title').textContent;
-    if (!text || text.length < 10) return;
-    const prompt = `I'm using a nature app called Wonder and just learned about "${title}". Here's what it told me:\n\n${text}\n\nI'd love to keep exploring — what's something even more surprising or unexpected about this?`;
-    const encoded = encodeURIComponent(prompt);
-    // Opens Claude.ai with the text pre-filled as a new chat
-    window.open(`https://claude.ai/new?q=${encoded}`, '_blank');
+    if (!text) return;
+    // Truncate to ~1200 chars to stay well under URL length limits
+    const excerpt = text.length > 1200 ? text.slice(0, 1200) + '…' : text;
+    const prompt = `I'm using a nature app called Wonder and just learned about "${title}". Here's what it told me:\n\n${excerpt}\n\nI'd love to keep exploring — what's something even more surprising or unexpected about this?`;
+    window.open(`https://claude.ai/new?q=${encodeURIComponent(prompt)}`, '_blank');
   }
 
   function goBack() { showScreen('scan-screen'); }
